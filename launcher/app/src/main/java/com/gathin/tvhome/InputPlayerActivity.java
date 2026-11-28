@@ -2,6 +2,9 @@ package com.gathin.tvhome;
 
 import android.app.Activity;
 import android.graphics.Color;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.tv.TvContract;
 import android.media.tv.TvInputManager;
 import android.media.tv.TvView;
@@ -26,6 +29,8 @@ public class InputPlayerActivity extends Activity {
 
     private TvView tv;
     private TextView noSignal;
+    private AudioManager audio;
+    private AudioFocusRequest focus;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -77,6 +82,16 @@ public class InputPlayerActivity extends Activity {
             }
         });
         Log.i(TAG, "tuning " + id);
+        // The input's sound starts at volume 0 until the player sets it (Amazon's player does). Taking audio
+        // focus also pauses music from other apps, such as Spotify, while the input plays.
+        audio = getSystemService(AudioManager.class);
+        focus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
+                .setAudioAttributes(new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_MOVIE).build())
+                .build();
+        audio.requestAudioFocus(focus);
+        tv.setStreamVolume(1f);
         tv.tune(id, TvContract.buildChannelUriForPassthroughInput(id));
     }
 
@@ -85,6 +100,7 @@ public class InputPlayerActivity extends Activity {
         super.onStop();
         // Leaving the input (Home, Back, an app): release it rather than keep it playing in the background.
         if (tv != null) tv.reset();
+        if (focus != null) audio.abandonAudioFocusRequest(focus);
         finish();
     }
 }
